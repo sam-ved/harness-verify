@@ -1,0 +1,18 @@
+# Python / virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local environment overrides
+.env
+
+# IDE / OS metadata
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

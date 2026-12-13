@@ -1,0 +1,368 @@
+{
+  "dataset_name": "Fictional Demonstration Wiring Mapping Dataset",
+  "schema_version": "1.0.0",
+  "is_demonstration_data": true,
+  "disclaimer": "Fictional demonstration data created strictly for software verification testing. Do not use for real aircraft assembly, maintenance, or airworthiness decisions.",
+  "mappings": [
+    {
+      "mapping_id": "MAP-001",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-001",
+      "drawing_revision": "REV-A",
+      "cable_id": "CBL-001",
+      "cable_connector_id": "CON-001",
+      "cable_connector_type": "CIRCULAR",
+      "receptacle_id": "RCP-001",
+      "receptacle_connector_id": "CON-002",
+      "receptacle_connector_type": "CIRCULAR",
+      "pin_assignments": [
+        {
+          "cable_pin": "A1",
+          "receptacle_pin": "B1",
+          "signal_name": "DEMO_PWR_28V"
+        },
+        {
+          "cable_pin": "A2",
+          "receptacle_pin": "B2",
+          "signal_name": "DEMO_PWR_RTN"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "source": {
+        "source_type": "MANUAL_DEMO",
+        "document_reference": "DEMO-DWG-001-SHT1",
+        "page_number": 1,
+        "notes": "Fictional primary power harness demonstration mapping."
+      },
+      "review_metadata": {
+        "reviewed_by": "DEMO_LEAD_ENGINEER",
+        "reviewed_at": "2026-12-01T09:30:00Z",
+        "extraction_confidence": 1.0,
+        "review_notes": "Approved for software demonstration only."
+      },
+      "description": "Primary fictional demonstration power harness (multi-pin circular)."
+    },
+    {
+      "mapping_id": "MAP-002",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-001",
+      "drawing_revision": "REV-A",
+      "cable_id": "CBL-002",
+      "cable_connector_id": "CON-003",
+      "cable_connector_type": "COAXIAL",
+      "receptacle_id": "RCP-002",
+      "receptacle_connector_id": "CON-004",
+      "receptacle_connector_type": "COAXIAL",
+      "pin_assignments": [
+        {
+          "cable_pin": "1",
+          "receptacle_pin": "1",
+          "signal_name": "DEMO_RF_CH1"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "source": {
+        "source_type": "MANUAL_DEMO",
+        "document_reference": "DEMO-DWG-001-SHT1",
+        "page_number": 1,
+        "notes": "Single-pin coaxial demonstration feed."
+      },
+      "review_metadata": {
+        "reviewed_by": "DEMO_LEAD_ENGINEER",
+        "reviewed_at": "2026-12-01T09:35:00Z",
+        "extraction_confidence": 1.0,
+        "review_notes": "Approved for software demonstration only."
+      },
+      "description": "Fictional single-pin coaxial sensor lead."
+    },
+    {
+      "mapping_id": "MAP-003",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-001",
+      "drawing_revision": "REV-A",
+      "cable_id": "CBL-003",
+      "cable_connector_id": "CON-005",
+      "cable_connector_type": "RECTANGULAR",
+      "receptacle_id": "RCP-003",
+      "receptacle_connector_id": "CON-006",
+      "receptacle_connector_type": "RECTANGULAR",
+      "pin_assignments": [
+        {
+          "cable_pin": "14",
+          "receptacle_pin": "14",
+          "signal_name": "DEMO_BUS_HI"
+        },
+        {
+          "cable_pin": "15",
+          "receptacle_pin": "15",
+          "signal_name": "DEMO_BUS_LO"
+        },
+        {
+          "cable_pin": "16",
+          "receptacle_pin": "16",
+          "signal_name": "DEMO_SHIELD"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "source": {
+        "source_type": "ENGINEERING_DRAWING",
+        "document_reference": "DEMO-DWG-001-SHT2",
+        "page_number": 2,
+        "notes": "Three-pin rectangular data bus demonstration mapping."
+      },
+      "review_metadata": {
+        "reviewed_by": "DEMO_QA_REVIEWER",
+        "reviewed_at": "2026-12-01T10:15:00Z",
+        "extraction_confidence": 1.0,
+        "review_notes": "Verified against fictional demonstration schematic."
+      },
+      "description": "Fictional differential data bus trunk."
+    },
+    {
+      "mapping_id": "MAP-004",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-002",
+      "drawing_revision": "REV-A",
+      "cable_id": "CBL-004",
+      "cable_connector_id": "CON-007",
+      "cable_connector_type": "CIRCULAR",
+      "receptacle_id": "RCP-004",
+      "receptacle_connector_id": "CON-008",
+      "receptacle_connector_type": "CIRCULAR",
+      "pin_assignments": [
+        {
+          "cable_pin": "P1",
+          "receptacle_pin": "J1",
+          "signal_name": "DEMO_ACTUATOR_CMD"
+        }
+      ],
+      "approval_status": "DEPRECATED",
+      "source": {
+        "source_type": "ENGINEERING_DRAWING",
+        "document_reference": "DEMO-DWG-002-REVA",
+        "page_number": 1,
+        "notes": "Superseded by REV-B mapping MAP-005."
+      },
+      "review_metadata": {
+        "reviewed_by": "DEMO_QA_REVIEWER",
+        "reviewed_at": "2026-11-20T14:00:00Z",
+        "extraction_confidence": 1.0,
+        "review_notes": "Deprecated upon release of REV-B."
+      },
+      "description": "Superseded REV-A routing for fictional CBL-004."
+    },
+    {
+      "mapping_id": "MAP-005",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-002",
+      "drawing_revision": "REV-B",
+      "cable_id": "CBL-004",
+      "cable_connector_id": "CON-009",
+      "cable_connector_type": "CIRCULAR",
+      "receptacle_id": "RCP-005",
+      "receptacle_connector_id": "CON-010",
+      "receptacle_connector_type": "CIRCULAR",
+      "pin_assignments": [
+        {
+          "cable_pin": "P1",
+          "receptacle_pin": "J1",
+          "signal_name": "DEMO_ACTUATOR_CMD"
+        },
+        {
+          "cable_pin": "P2",
+          "receptacle_pin": "J2",
+          "signal_name": "DEMO_ACTUATOR_FB"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "source": {
+        "source_type": "ENGINEERING_DRAWING",
+        "document_reference": "DEMO-DWG-002-REVB",
+        "page_number": 1,
+        "notes": "Updated REV-B routing adding feedback return pin."
+      },
+      "review_metadata": {
+        "reviewed_by": "DEMO_LEAD_ENGINEER",
+        "reviewed_at": "2026-12-02T11:00:00Z",
+        "extraction_confidence": 1.0,
+        "review_notes": "Active approved REV-B mapping."
+      },
+      "description": "Active REV-B mapping for fictional CBL-004."
+    },
+    {
+      "mapping_id": "MAP-006",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-002",
+      "drawing_revision": "REV-B",
+      "cable_id": "CBL-005",
+      "cable_connector_id": "CON-011",
+      "cable_connector_type": "FIBER_OPTIC",
+      "receptacle_id": "RCP-006",
+      "receptacle_connector_id": "CON-012",
+      "receptacle_connector_type": "FIBER_OPTIC",
+      "pin_assignments": [
+        {
+          "cable_pin": "CH1",
+          "receptacle_pin": "RX1",
+          "signal_name": "DEMO_OPT_TX"
+        },
+        {
+          "cable_pin": "CH2",
+          "receptacle_pin": "TX1",
+          "signal_name": "DEMO_OPT_RX"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "source": {
+        "source_type": "ENGINEERING_DRAWING",
+        "document_reference": "DEMO-DWG-002-REVB",
+        "page_number": 2,
+        "notes": "Crossed TX/RX optical channel demonstration pair."
+      },
+      "review_metadata": {
+        "reviewed_by": "DEMO_LEAD_ENGINEER",
+        "reviewed_at": "2026-12-02T11:10:00Z",
+        "extraction_confidence": 1.0,
+        "review_notes": "Approved for REV-B."
+      },
+      "description": "Fictional duplex fiber-optic harness."
+    },
+    {
+      "mapping_id": "MAP-007",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-003",
+      "drawing_revision": "REV-A",
+      "cable_id": "CBL-006",
+      "cable_connector_id": "CON-013",
+      "cable_connector_type": "RECTANGULAR",
+      "receptacle_id": "RCP-007",
+      "receptacle_connector_id": "CON-014",
+      "receptacle_connector_type": "RECTANGULAR",
+      "pin_assignments": [
+        {
+          "cable_pin": "PIN-1",
+          "receptacle_pin": "PIN-1",
+          "signal_name": "DEMO_TEMP_SENSE"
+        }
+      ],
+      "approval_status": "PENDING",
+      "source": {
+        "source_type": "PDF_EXTRACTION",
+        "document_reference": "DEMO-DWG-003-REVA.pdf",
+        "page_number": 3,
+        "notes": "Simulated PDF extraction record awaiting human QA review."
+      },
+      "review_metadata": {
+        "reviewed_by": null,
+        "reviewed_at": null,
+        "extraction_confidence": 0.91,
+        "review_notes": "Pending QA engineer approval; verification must block."
+      },
+      "description": "Fictional unapproved (PENDING) sensor harness."
+    },
+    {
+      "mapping_id": "MAP-008",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-003",
+      "drawing_revision": "REV-A",
+      "cable_id": "CBL-007",
+      "cable_connector_id": "CON-015",
+      "cable_connector_type": "CIRCULAR",
+      "receptacle_id": "RCP-008",
+      "receptacle_connector_id": "CON-016",
+      "receptacle_connector_type": "CIRCULAR",
+      "pin_assignments": [
+        {
+          "cable_pin": "C1",
+          "receptacle_pin": "C1",
+          "signal_name": "DEMO_AUX_RELAY"
+        }
+      ],
+      "approval_status": "DRAFT",
+      "source": {
+        "source_type": "PDF_EXTRACTION",
+        "document_reference": "DEMO-DWG-003-REVA.pdf",
+        "page_number": 4,
+        "notes": "Low-confidence draft extraction for review workflow testing."
+      },
+      "review_metadata": {
+        "reviewed_by": null,
+        "reviewed_at": null,
+        "extraction_confidence": 0.72,
+        "review_notes": "Draft only; must not be auto-approved."
+      },
+      "description": "Fictional unapproved (DRAFT) auxiliary harness."
+    },
+    {
+      "mapping_id": "MAP-009",
+      "project_id": "PRJ-001",
+      "drawing_id": "DWG-003",
+      "drawing_revision": "REV-A",
+      "cable_id": "CBL-008",
+      "cable_connector_id": "CON-017",
+      "cable_connector_type": "TERMINAL_BLOCK",
+      "receptacle_id": "RCP-009",
+      "receptacle_connector_id": "CON-018",
+      "receptacle_connector_type": "TERMINAL_BLOCK",
+      "pin_assignments": [
+        {
+          "cable_pin": "T1",
+          "receptacle_pin": "T1",
+          "signal_name": "DEMO_SPARE_LOOP"
+        }
+      ],
+      "approval_status": "REVOKED",
+      "source": {
+        "source_type": "IMPORTED_JSON",
+        "document_reference": "DEMO-ECN-2026-04",
+        "page_number": 1,
+        "notes": "Revoked by fictional engineering change notice."
+      },
+      "review_metadata": {
+        "reviewed_by": "DEMO_QA_REVIEWER",
+        "reviewed_at": "2026-12-03T16:45:00Z",
+        "extraction_confidence": 1.0,
+        "review_notes": "Revoked; must block assembly verification."
+      },
+      "description": "Fictional revoked harness mapping."
+    },
+    {
+      "mapping_id": "MAP-010",
+      "project_id": "PRJ-002",
+      "drawing_id": "DWG-004",
+      "drawing_revision": "REV-A",
+      "cable_id": "CBL-009",
+      "cable_connector_id": "CON-019",
+      "cable_connector_type": "TERMINAL_BLOCK",
+      "receptacle_id": "RCP-010",
+      "receptacle_connector_id": "CON-020",
+      "receptacle_connector_type": "TERMINAL_BLOCK",
+      "pin_assignments": [
+        {
+          "cable_pin": "TB_1",
+          "receptacle_pin": "TB_1",
+          "signal_name": "DEMO_TEST_BENCH_5V"
+        },
+        {
+          "cable_pin": "TB_2",
+          "receptacle_pin": "TB_2",
+          "signal_name": "DEMO_TEST_BENCH_GND"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "source": {
+        "source_type": "MANUAL_DEMO",
+        "document_reference": "DEMO-DWG-004-SHT1",
+        "page_number": 1,
+        "notes": "Secondary fictional project demonstration harness."
+      },
+      "review_metadata": {
+        "reviewed_by": "DEMO_LEAD_ENGINEER",
+        "reviewed_at": "2026-12-04T08:00:00Z",
+        "extraction_confidence": 1.0,
+        "review_notes": "Approved for second-project filtering demonstration."
+      },
+      "description": "Fictional bench harness under PRJ-002."
+    }
+  ]
+}

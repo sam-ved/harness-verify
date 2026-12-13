@@ -69,6 +69,50 @@ def _validate_required_text(
     return validated
 
 
+def _validate_pin_assignment_list(assignments: list[PinAssignment]) -> None:
+    """Reject empty, duplicate, or conflicting pin-to-pin assignments."""
+    if not assignments:
+        raise ValueError("pin_assignments must contain at least one pin assignment.")
+
+    seen_pairs: set[tuple[str, str]] = set()
+    cable_to_receptacle: dict[str, str] = {}
+    receptacle_to_cable: dict[str, str] = {}
+
+    for assignment in assignments:
+        cable_key = pin_designator_comparison_key(assignment.cable_pin)
+        receptacle_key = pin_designator_comparison_key(assignment.receptacle_pin)
+        pair_key = (cable_key, receptacle_key)
+
+        if pair_key in seen_pairs:
+            raise ValueError(
+                f"Duplicate pin assignment: {assignment.cable_pin} -> "
+                f"{assignment.receptacle_pin}."
+            )
+        seen_pairs.add(pair_key)
+
+        if (
+            cable_key in cable_to_receptacle
+            and cable_to_receptacle[cable_key] != receptacle_key
+        ):
+            raise ValueError(
+                f"Conflicting pin assignment for cable_pin '{assignment.cable_pin}': "
+                f"cannot map to both '{cable_to_receptacle[cable_key]}' and "
+                f"'{assignment.receptacle_pin}'."
+            )
+        cable_to_receptacle[cable_key] = receptacle_key
+
+        if (
+            receptacle_key in receptacle_to_cable
+            and receptacle_to_cable[receptacle_key] != cable_key
+        ):
+            raise ValueError(
+                f"Conflicting pin assignment for receptacle_pin "
+                f"'{assignment.receptacle_pin}': cannot receive both "
+                f"'{receptacle_to_cable[receptacle_key]}' and '{assignment.cable_pin}'."
+            )
+        receptacle_to_cable[receptacle_key] = cable_key
+
+
 class SourceType(str, Enum):
     """Origin of a wiring mapping record."""
 
@@ -76,6 +120,51 @@ class SourceType(str, Enum):
     ENGINEERING_DRAWING = "ENGINEERING_DRAWING"
     PDF_EXTRACTION = "PDF_EXTRACTION"
     IMPORTED_JSON = "IMPORTED_JSON"
+
+
+class VerificationScope(str, Enum):
+    """Explicit verification depth requested by the caller."""
+
+    CABLE_TO_RECEPTACLE = "CABLE_TO_RECEPTACLE"
+    SINGLE_PIN = "SINGLE_PIN"
+    COMPLETE_MAPPING = "COMPLETE_MAPPING"
+
+
+class PinComparisonStatus(str, Enum):
+    """Per-pin verification comparison outcome."""
+
+    MATCH = "MATCH"
+    MISMATCH = "MISMATCH"
+    MISSING = "MISSING"
+
+
+class PinComparisonResult(BaseModel):
+    """Traceable per-pin comparison outcome for single-pin or complete verification."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    cable_pin: str
+    receptacle_pin: str | None = None
+    expected_receptacle_pin: str | None = None
+    status: PinComparisonStatus
+    message: str
+
+    @field_validator("cable_pin", mode="before")
+    @classmethod
+    def _check_cable_pin(cls, value: object) -> str:
+        return validate_pin_designator(value)
+
+    @field_validator("receptacle_pin", "expected_receptacle_pin", mode="before")
+    @classmethod
+    def _check_optional_pin(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        return validate_pin_designator(value)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _check_message(cls, value: object) -> str:
+        return _validate_required_text(value, field_name="message", max_length=512)
 
 
 class PinAssignment(BaseModel):
@@ -212,44 +301,7 @@ class WiringMapping(BaseModel):
                 "cable_connector_id and receptacle_connector_id cannot be identical."
             )
 
-        seen_pairs: set[tuple[str, str]] = set()
-        cable_to_receptacle: dict[str, str] = {}
-        receptacle_to_cable: dict[str, str] = {}
-
-        for assignment in self.pin_assignments:
-            cable_key = pin_designator_comparison_key(assignment.cable_pin)
-            receptacle_key = pin_designator_comparison_key(assignment.receptacle_pin)
-            pair_key = (cable_key, receptacle_key)
-
-            if pair_key in seen_pairs:
-                raise ValueError(
-                    f"Duplicate pin assignment: {assignment.cable_pin} -> "
-                    f"{assignment.receptacle_pin}."
-                )
-            seen_pairs.add(pair_key)
-
-            if (
-                cable_key in cable_to_receptacle
-                and cable_to_receptacle[cable_key] != receptacle_key
-            ):
-                raise ValueError(
-                    f"Conflicting pin assignment for cable_pin '{assignment.cable_pin}': "
-                    f"cannot map to both '{cable_to_receptacle[cable_key]}' and "
-                    f"'{assignment.receptacle_pin}'."
-                )
-            cable_to_receptacle[cable_key] = receptacle_key
-
-            if (
-                receptacle_key in receptacle_to_cable
-                and receptacle_to_cable[receptacle_key] != cable_key
-            ):
-                raise ValueError(
-                    f"Conflicting pin assignment for receptacle_pin "
-                    f"'{assignment.receptacle_pin}': cannot receive both "
-                    f"'{receptacle_to_cable[receptacle_key]}' and '{assignment.cable_pin}'."
-                )
-            receptacle_to_cable[receptacle_key] = cable_key
-
+        _validate_pin_assignment_list(self.pin_assignments)
         return self
 
 
@@ -285,6 +337,8 @@ class VerificationRequest(BaseModel):
     receptacle_connector_id: str | None = None
     cable_pin: str | None = None
     receptacle_pin: str | None = None
+    pin_assignments: list[PinAssignment] | None = None
+    verification_scope: VerificationScope | None = None
     work_order_ref: str | None = None
 
     @field_validator("project_id", mode="before")
@@ -335,11 +389,42 @@ class VerificationRequest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_optional_pairings(self) -> VerificationRequest:
-        if (self.cable_pin is None) != (self.receptacle_pin is None):
+        has_cable_pin = self.cable_pin is not None
+        has_receptacle_pin = self.receptacle_pin is not None
+        has_single_pin_pair = has_cable_pin or has_receptacle_pin
+
+        if has_cable_pin != has_receptacle_pin:
             raise ValueError(
                 "Both cable_pin and receptacle_pin must be supplied together "
                 "when verifying an individual pin assignment."
             )
+
+        if self.pin_assignments is not None:
+            _validate_pin_assignment_list(self.pin_assignments)
+
+        if has_single_pin_pair and self.pin_assignments is not None:
+            raise ValueError(
+                "Cannot combine cable_pin/receptacle_pin with pin_assignments; "
+                "use single-pin fields for SINGLE_PIN or pin_assignments for COMPLETE_MAPPING."
+            )
+
+        if self.verification_scope is VerificationScope.CABLE_TO_RECEPTACLE:
+            if has_single_pin_pair or self.pin_assignments is not None:
+                raise ValueError(
+                    "CABLE_TO_RECEPTACLE scope cannot include pin_assignments or "
+                    "cable_pin/receptacle_pin fields."
+                )
+        elif self.verification_scope is VerificationScope.SINGLE_PIN:
+            if not (has_cable_pin and has_receptacle_pin):
+                raise ValueError(
+                    "SINGLE_PIN scope requires both cable_pin and receptacle_pin."
+                )
+        elif self.verification_scope is VerificationScope.COMPLETE_MAPPING:
+            if self.pin_assignments is None:
+                raise ValueError(
+                    "COMPLETE_MAPPING scope requires a non-empty pin_assignments list."
+                )
+
         if (
             self.cable_connector_id is not None
             and self.receptacle_connector_id is not None
@@ -353,6 +438,17 @@ class VerificationRequest(BaseModel):
                 "cable_connector_id and receptacle_connector_id cannot be identical."
             )
         return self
+
+    @property
+    def resolved_scope(self) -> VerificationScope:
+        """Return explicit verification_scope or derive it consistently from inputs."""
+        if self.verification_scope is not None:
+            return self.verification_scope
+        if self.cable_pin is not None and self.receptacle_pin is not None:
+            return VerificationScope.SINGLE_PIN
+        if self.pin_assignments is not None:
+            return VerificationScope.COMPLETE_MAPPING
+        return VerificationScope.CABLE_TO_RECEPTACLE
 
 
 class VerificationResponse(BaseModel):
@@ -371,6 +467,8 @@ class VerificationResponse(BaseModel):
     expected_receptacle_connector_id: str | None = None
     expected_pin_assignments: list[PinAssignment] = Field(default_factory=list)
     verified_pin_assignment: PinAssignment | None = None
+    verification_scope: VerificationScope | None = None
+    pin_comparison_results: list[PinComparisonResult] = Field(default_factory=list)
     mapping_id: str | None = None
     approval_status: MappingApprovalStatus | None = None
     verification_message: str
@@ -442,10 +540,13 @@ __all__ = [
     "MappingListResponse",
     "MappingSource",
     "PinAssignment",
+    "PinComparisonResult",
+    "PinComparisonStatus",
     "ReviewMetadata",
     "SourceType",
     "VerificationRequest",
     "VerificationResponse",
+    "VerificationScope",
     "WiringMapping",
     "WiringMappingDataset",
 ]

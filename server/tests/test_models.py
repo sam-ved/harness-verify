@@ -16,10 +16,13 @@ from app.labels import (
 from app.models import (
     MappingSource,
     PinAssignment,
+    PinComparisonResult,
+    PinComparisonStatus,
     ReviewMetadata,
     SourceType,
     VerificationRequest,
     VerificationResponse,
+    VerificationScope,
     WiringMapping,
     WiringMappingDataset,
 )
@@ -317,6 +320,120 @@ class VerificationSchemaTests(unittest.TestCase):
                 receptacle_id="RCP-001",
                 verification_message="Blocked without error code.",
             )
+
+    def test_verification_scope_derivation_and_contradictory_inputs(self) -> None:
+        cable_only = VerificationRequest(
+            project_id="PRJ-001",
+            drawing_id="DWG-001",
+            drawing_revision="REV-A",
+            cable_id="CBL-001",
+            receptacle_id="RCP-001",
+        )
+        self.assertEqual(cable_only.resolved_scope, VerificationScope.CABLE_TO_RECEPTACLE)
+
+        single_pin = VerificationRequest(
+            project_id="PRJ-001",
+            drawing_id="DWG-001",
+            drawing_revision="REV-A",
+            cable_id="CBL-001",
+            receptacle_id="RCP-001",
+            cable_pin="A1",
+            receptacle_pin="B1",
+        )
+        self.assertEqual(single_pin.resolved_scope, VerificationScope.SINGLE_PIN)
+
+        complete = VerificationRequest(
+            project_id="PRJ-001",
+            drawing_id="DWG-001",
+            drawing_revision="REV-A",
+            cable_id="CBL-001",
+            receptacle_id="RCP-001",
+            pin_assignments=[
+                PinAssignment(cable_pin="A1", receptacle_pin="B1"),
+                PinAssignment(cable_pin="A2", receptacle_pin="B2"),
+            ],
+        )
+        self.assertEqual(complete.resolved_scope, VerificationScope.COMPLETE_MAPPING)
+
+        contradictory_payloads = [
+            {
+                "verification_scope": "CABLE_TO_RECEPTACLE",
+                "cable_pin": "A1",
+                "receptacle_pin": "B1",
+            },
+            {
+                "verification_scope": "CABLE_TO_RECEPTACLE",
+                "pin_assignments": [{"cable_pin": "A1", "receptacle_pin": "B1"}],
+            },
+            {
+                "verification_scope": "SINGLE_PIN",
+            },
+            {
+                "verification_scope": "COMPLETE_MAPPING",
+            },
+            {
+                "verification_scope": "COMPLETE_MAPPING",
+                "cable_pin": "A1",
+                "receptacle_pin": "B1",
+            },
+            {
+                "pin_assignments": [],
+            },
+            {
+                "pin_assignments": [
+                    {"cable_pin": "A1", "receptacle_pin": "B1"},
+                    {"cable_pin": "A1", "receptacle_pin": "B1"},
+                ],
+            },
+            {
+                "pin_assignments": [
+                    {"cable_pin": "A1", "receptacle_pin": "B1"},
+                    {"cable_pin": "A1", "receptacle_pin": "B2"},
+                ],
+            },
+            {
+                "cable_pin": "A1",
+                "receptacle_pin": "B1",
+                "pin_assignments": [{"cable_pin": "A1", "receptacle_pin": "B1"}],
+            },
+        ]
+        base = {
+            "project_id": "PRJ-001",
+            "drawing_id": "DWG-001",
+            "drawing_revision": "REV-A",
+            "cable_id": "CBL-001",
+            "receptacle_id": "RCP-001",
+        }
+        for extra in contradictory_payloads:
+            with self.subTest(extra=extra):
+                with self.assertRaises(ValidationError):
+                    VerificationRequest.model_validate({**base, **extra})
+
+    def test_verification_response_with_pin_comparison_results_roundtrip(self) -> None:
+        response = VerificationResponse(
+            status=VerificationStatus.MATCH,
+            project_id="PRJ-001",
+            drawing_id="DWG-001",
+            drawing_revision="REV-A",
+            cable_id="CBL-001",
+            receptacle_id="RCP-001",
+            expected_receptacle_id="RCP-001",
+            mapping_id="MAP-001",
+            approval_status=MappingApprovalStatus.APPROVED,
+            verification_scope=VerificationScope.COMPLETE_MAPPING,
+            pin_comparison_results=[
+                PinComparisonResult(
+                    cable_pin="A1",
+                    receptacle_pin="B1",
+                    expected_receptacle_pin="B1",
+                    status=PinComparisonStatus.MATCH,
+                    message="Cable pin A1 matches receptacle pin B1.",
+                )
+            ],
+            verification_message="Complete pin mapping verified.",
+        )
+        restored = VerificationResponse.model_validate_json(response.model_dump_json())
+        self.assertEqual(restored, response)
 
 
 if __name__ == "__main__":
