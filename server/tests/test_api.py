@@ -106,6 +106,12 @@ class HealthAndOpenApiTests(unittest.TestCase):
             self.assertIn(path, spec["paths"])
         self.assertIn("VerificationRequest", spec["components"]["schemas"])
         self.assertIn("VerificationResponse", spec["components"]["schemas"])
+        verify_post = spec["paths"]["/verify"]["post"]
+        self.assertIn("examples", verify_post["requestBody"]["content"]["application/json"])
+        self.assertIn(
+            "examples",
+            verify_post["responses"]["200"]["content"]["application/json"],
+        )
 
         docs_res = self.client.get("/docs")
         self.assertEqual(docs_res.status_code, 200)
@@ -453,6 +459,7 @@ class ErrorHandlingAndCorrelationTests(unittest.TestCase):
         app.dependency_overrides[get_verifier] = lambda: exploding_verifier
         verify_err = client.post(
             "/verify",
+            headers={"X-Request-ID": "REQ-ERR-500"},
             json={
                 "project_id": "PRJ-001",
                 "drawing_id": "DWG-001",
@@ -462,6 +469,7 @@ class ErrorHandlingAndCorrelationTests(unittest.TestCase):
             },
         )
         self.assertEqual(verify_err.status_code, 500)
+        self.assertEqual(verify_err.headers.get("X-Request-ID"), "REQ-ERR-500")
         body = verify_err.json()
         self.assertEqual(body["error_code"], "INTERNAL_SERVER_ERROR")
         self.assertNotIn("Simulated sensitive", verify_err.text)
@@ -504,6 +512,35 @@ class ErrorHandlingAndCorrelationTests(unittest.TestCase):
         auto_res = client.get("/health")
         self.assertEqual(auto_res.status_code, 200)
         self.assertTrue(auto_res.headers.get("X-Request-ID"))
+
+    def test_cors_headers_allow_vite_dev_origin_and_expose_request_id(self) -> None:
+        app = create_app(config=AppConfig(mappings_path=default_mappings_path()))
+        client = TestClient(app)
+
+        preflight = client.options(
+            "/verify",
+            headers={
+                "Origin": "http://127.0.0.1:5173",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Content-Type, X-Request-ID",
+            },
+        )
+        self.assertEqual(preflight.status_code, 200)
+        self.assertEqual(
+            preflight.headers.get("access-control-allow-origin"),
+            "http://127.0.0.1:5173",
+        )
+
+        get_res = client.get("/health", headers={"Origin": "http://localhost:5173"})
+        self.assertEqual(get_res.status_code, 200)
+        self.assertEqual(
+            get_res.headers.get("access-control-allow-origin"),
+            "http://localhost:5173",
+        )
+        self.assertIn(
+            "X-Request-ID",
+            get_res.headers.get("access-control-expose-headers", ""),
+        )
 
 
 if __name__ == "__main__":

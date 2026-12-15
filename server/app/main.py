@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import Body, Depends, FastAPI, Query, Request, status
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,14 +56,27 @@ APP_TITLE = "Aircraft Wiring & Connector Verification API"
 APP_VERSION = "0.1.0"
 APP_DESCRIPTION = (
     "Demonstration backend for validating cable, receptacle, connector, and pin-level "
-    "wiring assignments against approved engineering mappings. "
-    "Note: An identifier MATCH confirms data agreement only and does not prove physical "
-    "connector mating or electrical continuity."
+    "wiring assignments against approved engineering mappings.\n\n"
+    "**Verification Outcomes:**\n"
+    "- `MATCH`: Uniquely resolved `APPROVED` mapping agrees with all supplied identifiers.\n"
+    "- `MISMATCH`: Uniquely resolved `APPROVED` mapping contradicts supplied receptacle, "
+    "connector, or pin values.\n"
+    "- `BLOCKED`: Safe verification cannot proceed (missing, unknown, unapproved, "
+    "revision-mismatched, or ambiguous mappings).\n\n"
+    "**Verification Scopes:** `CABLE_TO_RECEPTACLE`, `SINGLE_PIN`, `COMPLETE_MAPPING`.\n\n"
+    "> Safety Notice: Identifier `MATCH` confirms mapping agreement only and does not prove "
+    "physical connector mating or electrical continuity."
 )
 
 logger = logging.getLogger("app.main")
 
 VerifierCallable = Callable[[MappingRepository, object], VerificationResponse]
+
+
+DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
 
 
 @dataclass(frozen=True)
@@ -72,6 +86,7 @@ class AppConfig:
     app_env: str = "development"
     mappings_path: Path = field(default_factory=default_mappings_path)
     log_level: str = "INFO"
+    cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
 
     @classmethod
     def from_env(cls) -> AppConfig:
@@ -88,10 +103,17 @@ class AppConfig:
                 mappings_path = candidate
         else:
             mappings_path = default_mappings_path()
+        raw_origins = os.getenv("HARNESS_VERIFY_CORS_ORIGINS", "").strip()
+        cors_origins = (
+            tuple(origin.strip() for origin in raw_origins.split(",") if origin.strip())
+            if raw_origins
+            else DEFAULT_CORS_ORIGINS
+        )
         return cls(
             app_env=app_env,
             mappings_path=mappings_path,
             log_level=log_level,
+            cors_origins=cors_origins,
         )
 
 
@@ -360,6 +382,66 @@ _VERIFY_OPENAPI_EXAMPLES: dict[str, dict[str, Any]] = {
 }
 
 
+_VERIFY_RESPONSE_EXAMPLES: dict[str, dict[str, Any]] = {
+    "match_complete": {
+        "summary": "Complete multi-pin MATCH",
+        "value": {
+            "status": "MATCH",
+            "project_id": "PRJ-001",
+            "drawing_id": "DWG-001",
+            "drawing_revision": "REV-A",
+            "cable_id": "CBL-001",
+            "receptacle_id": "RCP-001",
+            "expected_receptacle_id": "RCP-001",
+            "verification_scope": "COMPLETE_MAPPING",
+            "mapping_id": "MAP-001",
+            "approval_status": "APPROVED",
+            "verification_message": (
+                "Complete mapping verified for 'MAP-001': all 2 pin assignment(s) match."
+            ),
+            "error_code": None,
+        },
+    },
+    "mismatch_receptacle": {
+        "summary": "Receptacle MISMATCH",
+        "value": {
+            "status": "MISMATCH",
+            "project_id": "PRJ-001",
+            "drawing_id": "DWG-001",
+            "drawing_revision": "REV-A",
+            "cable_id": "CBL-001",
+            "receptacle_id": "RCP-002",
+            "expected_receptacle_id": "RCP-001",
+            "verification_scope": "CABLE_TO_RECEPTACLE",
+            "mapping_id": "MAP-001",
+            "approval_status": "APPROVED",
+            "verification_message": (
+                "Cable 'CBL-001' is mapped to receptacle 'RCP-001', not 'RCP-002'."
+            ),
+            "error_code": "CABLE_RECEPTACLE_MISMATCH",
+        },
+    },
+    "blocked_unapproved": {
+        "summary": "Unapproved mapping BLOCKED",
+        "value": {
+            "status": "BLOCKED",
+            "project_id": "PRJ-001",
+            "drawing_id": "DWG-003",
+            "drawing_revision": "REV-A",
+            "cable_id": "CBL-006",
+            "receptacle_id": "RCP-007",
+            "verification_scope": "CABLE_TO_RECEPTACLE",
+            "mapping_id": "MAP-007",
+            "approval_status": "PENDING",
+            "verification_message": (
+                "Mapping 'MAP-007' is 'PENDING' and is not approved for verification."
+            ),
+            "error_code": "UNAPPROVED_MAPPING",
+        },
+    },
+}
+
+
 def create_app(
     *,
     config: AppConfig | None = None,
@@ -374,8 +456,35 @@ def create_app(
         description=APP_DESCRIPTION,
         version=APP_VERSION,
         responses={
-            422: {"model": ApiErrorResponse, "description": "Invalid request or identifier."},
-            503: {"model": ApiErrorResponse, "description": "Mapping dataset unavailable."},
+            422: {
+                "model": ApiErrorResponse,
+                "description": "Invalid request or identifier.",
+                "content": {
+                    "application/json": {
+                        "example": {
+                            "error_code": "MALFORMED_REQUEST",
+                            "message": "Request validation failed.",
+                            "details": [{"field": "body", "issue": "Input should be a valid dict"}],
+                        }
+                    }
+                },
+            },
+            503: {
+                "model": ApiErrorResponse,
+                "description": "Mapping dataset unavailable.",
+                "content": {
+                    "application/json": {
+                        "example": {
+                            "error_code": "MISSING_MAPPING",
+                            "message": (
+                                "Wiring mapping dataset is unavailable; "
+                                "verification cannot proceed safely."
+                            ),
+                            "details": [],
+                        }
+                    }
+                },
+            },
         },
     )
     app.state.config = active_config
@@ -418,6 +527,16 @@ def create_app(
             reset_request_id(token)
         response.headers["X-Request-ID"] = request_id
         return response
+
+    if active_config.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(active_config.cors_origins),
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["Content-Type", "X-Request-ID"],
+            expose_headers=["X-Request-ID"],
+        )
 
     _register_exception_handlers(app)
 
@@ -571,6 +690,12 @@ def create_app(
         response_model=VerificationResponse,
         tags=["Verification"],
         summary="Verify cable-to-receptacle and optional pin assignments",
+        responses={
+            200: {
+                "description": "Verification evaluated (MATCH, MISMATCH, or BLOCKED).",
+                "content": {"application/json": {"examples": _VERIFY_RESPONSE_EXAMPLES}},
+            }
+        },
     )
     async def verify_endpoint(
         payload: dict[str, Any] = Body(..., openapi_examples=_VERIFY_OPENAPI_EXAMPLES),
